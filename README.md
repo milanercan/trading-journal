@@ -1,71 +1,71 @@
 # Trading Journal
 
-> 🚧 **In active development.** A premium, AI-assisted trading journal built as a full-stack SaaS — track trades, review performance, and learn from your own data.
+> 🚧 **Dieses Projekt befindet sich noch in aktiver Entwicklung.** Es ist ein laufendes Portfolio-Projekt und wird kontinuierlich weiter ausgebaut — einzelne Funktionen sind noch nicht fertig oder können sich noch ändern.
 
-A web app for traders to log their trades, analyze performance with rich charts, attach chart screenshots, and reflect on the emotional/psychological side of trading. Built dark-mode-first with a focus on a clean, premium UI.
+Eine Web-App für Trader, um Trades zu protokollieren, die eigene Performance mit aussagekräftigen Charts zu analysieren, Chart-Screenshots anzuhängen und die psychologische Seite des Tradings zu reflektieren. Als Full-Stack-SaaS gebaut, mit klarem Fokus auf ein hochwertiges, dunkles UI (Dark-Mode-first).
 
-## ✨ Features
+## ✨ Funktionen
 
-- **Trade logging** — full CRUD for trades with entry/exit, P&L, setups, emotions and notes (`react-hook-form` + `zod` validation)
-- **Dashboard analytics** — equity curve, P&L breakdown by emotion, and key stat cards (`recharts`)
-- **Screenshot uploads** — attach chart screenshots to each trade (Supabase Storage)
-- **Filtering** — filter and sort the trades table by setup, outcome and more
-- **Authentication** — email auth via Supabase, with Row Level Security so each user only sees their own data
-- **Review workflow** — dedicated review page to reflect on past trades
-- **AI-assisted insights** *(planned)* — manual, opt-in AI analysis of trading patterns (cost-controlled, never automatic)
-- **Light / dark theme** — `next-themes`, dark-mode-first design
+- **Trade-Protokollierung** — vollständiges CRUD für Trades mit Ein-/Ausstieg, P&L, Setups, Emotionen und Notizen (Validierung mit `react-hook-form` + `zod`)
+- **Dashboard-Analyse** — Equity-Kurve, P&L-Aufschlüsselung nach Emotion und zentrale Kennzahlen-Karten (`recharts`)
+- **Screenshot-Upload** — Chart-Screenshots zu jedem Trade hinzufügen (Supabase Storage)
+- **Filterung** — Trades-Tabelle nach Setup, Ergebnis u. v. m. filtern und sortieren
+- **Authentifizierung** — E-Mail-Login über Supabase, mit Row Level Security, sodass jede:r Nutzer:in nur die eigenen Daten sieht
+- **Review-Workflow** — eigene Review-Seite, um vergangene Trades zu reflektieren
+- **KI-gestützte Insights** *(geplant)* — manuelle, freiwillige KI-Analyse von Trading-Mustern (kostenkontrolliert, niemals automatisch)
+- **Light-/Dark-Theme** — `next-themes`, Dark-Mode-first-Design
 
-## 🛠 Tech Stack
+## 🛠 Tech-Stack
 
-| Layer        | Tech                                                                 |
-| ------------ | ------------------------------------------------------------------- |
-| Framework    | [Next.js 16](https://nextjs.org) (App Router) · React 19            |
-| Language     | TypeScript                                                          |
-| Styling      | Tailwind CSS v4 · [shadcn/ui](https://ui.shadcn.com) · Base UI      |
-| Backend      | [Supabase](https://supabase.com) — Postgres, Auth, Storage, RLS     |
-| Forms        | react-hook-form · Zod                                               |
-| Charts       | Recharts                                                            |
-| Tooling      | ESLint · Prettier · pnpm                                            |
+| Ebene        | Technologie                                                         |
+| ------------ | ------------------------------------------------------------------ |
+| Framework    | [Next.js 16](https://nextjs.org) (App Router) · React 19           |
+| Sprache      | TypeScript                                                         |
+| Styling      | Tailwind CSS v4 · [shadcn/ui](https://ui.shadcn.com) · Base UI     |
+| Backend      | [Supabase](https://supabase.com) — Postgres, Auth, Storage, RLS    |
+| Formulare    | react-hook-form · Zod                                              |
+| Charts       | Recharts                                                           |
+| Tooling      | ESLint · Prettier · pnpm                                           |
 
-## 🏗 Architecture Highlights
+## 🏗 Architektur-Highlights
 
-- **Repository pattern** for data access (`src/lib/trades/repo.ts`) with swappable backends — a `local-storage-repo` for offline/dev and a `supabase-repo` for production.
-- **Typed domain models** in `src/types/` (trades, accounts, setups, AI).
-- **Server/Client Supabase split** (`src/lib/supabase/`) following the App Router SSR pattern.
-- **Reusable UI layer** in `src/components/ui/` (shadcn-based) kept separate from feature components.
+- **Repository-Pattern** für den Datenzugriff (`src/lib/trades/repo.ts`) mit austauschbaren Backends — ein `local-storage-repo` für Offline/Entwicklung und ein `supabase-repo` für die Produktion.
+- **Typisierte Domain-Modelle** in `src/types/` (Trades, Accounts, Setups, KI).
+- **Server-/Client-Trennung für Supabase** (`src/lib/supabase/`) nach dem SSR-Muster des App Routers.
+- **Wiederverwendbare UI-Schicht** in `src/components/ui/` (auf shadcn-Basis), bewusst getrennt von den Feature-Komponenten.
 
-## 🚀 Getting Started
+## 🚀 Erste Schritte
 
 ```bash
-# 1. Install dependencies
+# 1. Abhängigkeiten installieren
 pnpm install
 
-# 2. Configure environment
+# 2. Umgebungsvariablen einrichten
 cp .env.local.example .env.local
-# then fill in your Supabase URL + anon key
+# anschließend Supabase-URL + Anon-Key eintragen
 
-# 3. Run the dev server
+# 3. Entwicklungsserver starten
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Öffne [http://localhost:3000](http://localhost:3000).
 
-### Environment variables
+### Umgebungsvariablen
 
-See [`.env.local.example`](.env.local.example). You'll need a free [Supabase](https://supabase.com) project:
+Siehe [`.env.local.example`](.env.local.example). Du brauchst ein kostenloses [Supabase](https://supabase.com)-Projekt:
 
-| Variable                         | Description                          |
-| -------------------------------- | ------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`       | Supabase project URL                 |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | Supabase anon/public key (RLS-gated) |
+| Variable                         | Beschreibung                            |
+| -------------------------------- | --------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`       | Supabase-Projekt-URL                    |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | Supabase Anon-/Public-Key (RLS-gesichert) |
 
 ## 🗺 Roadmap
 
-- [ ] Import trades from broker/CSV
-- [ ] AI-powered pattern & mistake detection (manual, cost-controlled)
-- [ ] More dashboard metrics (win rate, expectancy, R-multiples)
-- [ ] Multi-account support
+- [ ] Trades aus Broker/CSV importieren
+- [ ] KI-gestützte Muster- & Fehlererkennung (manuell, kostenkontrolliert)
+- [ ] Weitere Dashboard-Kennzahlen (Trefferquote, Erwartungswert, R-Multiples)
+- [ ] Unterstützung mehrerer Accounts
 
-## 📄 License
+## 📄 Lizenz
 
-Personal portfolio project. All rights reserved.
+Privates Portfolio-Projekt. Alle Rechte vorbehalten.
