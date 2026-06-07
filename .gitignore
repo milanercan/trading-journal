@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Notion exports / scratch data (not part of the app, may contain private trade data)
+*.zip
+/2.0/
+/Trading Journal _ Notion/
+/b701aec8-81ec-40dd-b8a5-45dbf9a939de_ExportBlock-e68d6da3-457f-4b98-af5e-e82a52a97644/
+
+# editor / OS
+.idea/
+.vscode/
+Thumbs.db
