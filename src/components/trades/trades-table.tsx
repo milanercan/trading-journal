@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
 
+import { SetupBadge } from "@/components/setups/setup-badge";
 import {
+  NoTradeBadge,
   TradeDirectionBadge,
   TradeOutcomeBadge,
   TradeStatusBadge,
@@ -21,16 +23,10 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatDate, formatRMultiple } from "@/lib/format";
+import type { Setup } from "@/types/setup";
 import type { TradeWithMetrics } from "@/types/trade";
 
-type SortField =
-  | "symbol"
-  | "direction"
-  | "status"
-  | "outcome"
-  | "pnl"
-  | "rMultiple"
-  | "entryAt";
+type SortField = "symbol" | "direction" | "status" | "outcome" | "pnl" | "rMultiple" | "entryAt";
 
 type SortDirection = "asc" | "desc";
 
@@ -49,9 +45,11 @@ const OUTCOME_RANK: Record<string, number> = {
 
 interface TradesTableProps {
   trades: TradeWithMetrics[];
+  setups: Setup[];
 }
 
-export function TradesTable({ trades }: TradesTableProps) {
+export function TradesTable({ trades, setups }: TradesTableProps) {
+  const setupById = new Map(setups.map((s) => [s.id, s]));
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
 
   const sorted = [...trades].sort((a, b) => compareTrades(a, b, sort));
@@ -80,20 +78,10 @@ export function TradesTable({ trades }: TradesTableProps) {
           <SortableHeader field="outcome" sort={sort} onSort={toggleSort}>
             Outcome
           </SortableHeader>
-          <SortableHeader
-            field="pnl"
-            sort={sort}
-            onSort={toggleSort}
-            className="text-right"
-          >
+          <SortableHeader field="pnl" sort={sort} onSort={toggleSort} className="text-right">
             P&L
           </SortableHeader>
-          <SortableHeader
-            field="rMultiple"
-            sort={sort}
-            onSort={toggleSort}
-            className="text-right"
-          >
+          <SortableHeader field="rMultiple" sort={sort} onSort={toggleSort} className="text-right">
             R
           </SortableHeader>
           <SortableHeader field="entryAt" sort={sort} onSort={toggleSort}>
@@ -104,51 +92,65 @@ export function TradesTable({ trades }: TradesTableProps) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {sorted.map((trade) => (
-          <TableRow key={trade.id} className="cursor-pointer">
-            <TableCell className="pl-4 font-medium">
-              <Link href={`/trades/${trade.id}`} className="block">
-                {trade.symbol}
-              </Link>
-            </TableCell>
-            <TableCell>
-              <TradeDirectionBadge direction={trade.direction} />
-            </TableCell>
-            <TableCell>
-              <TradeStatusBadge status={trade.status} />
-            </TableCell>
-            <TableCell>
-              <TradeOutcomeBadge outcome={trade.metrics.outcome} />
-            </TableCell>
-            <TableCell
-              className={`text-right tabular-nums font-medium ${pnlTextClass(trade.metrics.pnl)}`}
-            >
-              {formatCurrency(trade.metrics.pnl)}
-            </TableCell>
-            <TableCell
-              className={`text-right tabular-nums ${pnlTextClass(trade.metrics.rMultiple)}`}
-            >
-              {formatRMultiple(trade.metrics.rMultiple)}
-            </TableCell>
-            <TableCell className="text-muted-foreground">
-              {formatDate(trade.entryAt)}
-            </TableCell>
-            <TableCell>
-              <Badge variant="outline" className="capitalize">
-                {trade.emotion}
-              </Badge>
-            </TableCell>
-            <TableCell className="pr-4 text-right">
-              <Link
-                href={`/trades/${trade.id}`}
-                className="text-muted-foreground hover:text-foreground inline-flex"
-                aria-label={`Open ${trade.symbol} trade`}
+        {sorted.map((trade) => {
+          const setup = trade.setupId ? setupById.get(trade.setupId) : undefined;
+          return (
+            <TableRow key={trade.id} className="cursor-pointer">
+              <TableCell className="pl-4 font-medium">
+                <Link href={`/trades/${trade.id}`} className="flex items-center gap-2">
+                  {trade.symbol}
+                  {setup && <SetupBadge setup={setup} />}
+                </Link>
+              </TableCell>
+              <TableCell>
+                {trade.isNoTrade ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : (
+                  <TradeDirectionBadge direction={trade.direction} />
+                )}
+              </TableCell>
+              <TableCell>
+                {trade.isNoTrade ? <NoTradeBadge /> : <TradeStatusBadge status={trade.status} />}
+              </TableCell>
+              <TableCell>
+                {trade.isNoTrade ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : (
+                  <TradeOutcomeBadge outcome={trade.metrics.outcome} />
+                )}
+              </TableCell>
+              <TableCell
+                className={`text-right font-medium tabular-nums ${pnlTextClass(trade.metrics.pnl)}`}
               >
-                <ChevronRight className="size-4" />
-              </Link>
-            </TableCell>
-          </TableRow>
-        ))}
+                {formatCurrency(trade.metrics.pnl)}
+              </TableCell>
+              <TableCell
+                className={`text-right tabular-nums ${pnlTextClass(trade.metrics.rMultiple)}`}
+              >
+                {formatRMultiple(trade.metrics.rMultiple)}
+              </TableCell>
+              <TableCell className="text-muted-foreground">{formatDate(trade.entryAt)}</TableCell>
+              <TableCell>
+                {trade.isNoTrade ? (
+                  <span className="text-muted-foreground">—</span>
+                ) : (
+                  <Badge variant="outline" className="capitalize">
+                    {trade.emotion}
+                  </Badge>
+                )}
+              </TableCell>
+              <TableCell className="pr-4 text-right">
+                <Link
+                  href={`/trades/${trade.id}`}
+                  className="text-muted-foreground hover:text-foreground inline-flex"
+                  aria-label={`Open ${trade.symbol} trade`}
+                >
+                  <ChevronRight className="size-4" />
+                </Link>
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );
@@ -168,11 +170,7 @@ function SortableHeader({
   children: React.ReactNode;
 }) {
   const isActive = sort.field === field;
-  const Icon = isActive
-    ? sort.direction === "asc"
-      ? ArrowUp
-      : ArrowDown
-    : ArrowUpDown;
+  const Icon = isActive ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
 
   const isRight = className?.includes("text-right");
 
@@ -199,19 +197,14 @@ function defaultDirectionFor(field: SortField): SortDirection {
   return "asc";
 }
 
-function compareTrades(
-  a: TradeWithMetrics,
-  b: TradeWithMetrics,
-  sort: SortState,
-): number {
+function compareTrades(a: TradeWithMetrics, b: TradeWithMetrics, sort: SortState): number {
   const sign = sort.direction === "asc" ? 1 : -1;
   const { field } = sort;
 
   if (field === "symbol") return sign * a.symbol.localeCompare(b.symbol);
   if (field === "direction") return sign * a.direction.localeCompare(b.direction);
-  if (field === "status") return sign * a.status.localeCompare(b.status);
-  if (field === "entryAt")
-    return sign * (Date.parse(a.entryAt) - Date.parse(b.entryAt));
+  if (field === "status") return sign * statusKey(a).localeCompare(statusKey(b));
+  if (field === "entryAt") return sign * (Date.parse(a.entryAt) - Date.parse(b.entryAt));
 
   if (field === "pnl") {
     return sign * (nullsLast(a.metrics.pnl) - nullsLast(b.metrics.pnl));
@@ -225,6 +218,10 @@ function compareTrades(
     return sign * (av - bv);
   }
   return 0;
+}
+
+function statusKey(trade: TradeWithMetrics): string {
+  return trade.isNoTrade ? "no-trade" : trade.status;
 }
 
 function nullsLast(value: number | null): number {

@@ -1,16 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  ArrowRight,
-  ArrowUpRight,
-  DollarSign,
-  Percent,
-  Target,
-} from "lucide-react";
+import { Activity, ArrowRight, ArrowUpRight, DollarSign, Percent, Target } from "lucide-react";
 
+import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/layout/page-header";
 import { EquityCurve } from "@/components/dashboard/equity-curve";
 import { PnlByEmotion } from "@/components/dashboard/pnl-by-emotion";
@@ -20,7 +14,7 @@ import {
   TradeOutcomeBadge,
   pnlTextClass,
 } from "@/components/trades/trade-badges";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -29,6 +23,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -38,16 +39,28 @@ import {
   formatRMultiple,
   formatRelativeFromNowOr,
 } from "@/lib/format";
+import { useAccounts } from "@/hooks/use-accounts";
 import { useTrades } from "@/hooks/use-trades";
 import { computeAggregates } from "@/lib/trades/aggregates";
 import { withMetricsAll } from "@/lib/trades/metrics";
 
+const ALL_ACCOUNTS = "all";
+
 export default function DashboardPage() {
-  const { trades: raw, loading } = useTrades();
+  const { trades: raw, loading, error, retry } = useTrades();
+  const { accounts } = useAccounts();
+  const [accountId, setAccountId] = useState(ALL_ACCOUNTS);
+
+  const accountOptions = [
+    { value: ALL_ACCOUNTS, label: "All accounts" },
+    ...(accounts ?? []).map((a) => ({ value: a.id, label: a.name })),
+  ];
 
   const view = useMemo(() => {
     if (!raw) return null;
-    const trades = withMetricsAll(raw);
+    const trades = withMetricsAll(
+      raw.filter((t) => !t.isNoTrade && (accountId === ALL_ACCOUNTS || t.accountId === accountId)),
+    );
     const stats = computeAggregates(trades);
     const recentClosed = trades
       .filter((t) => t.status === "closed")
@@ -57,16 +70,39 @@ export default function DashboardPage() {
       .filter((t) => t.status === "open")
       .sort((a, b) => Date.parse(b.entryAt) - Date.parse(a.entryAt));
     return { trades, stats, recentClosed, openPositions };
-  }, [raw]);
+  }, [raw, accountId]);
 
   return (
     <div className="flex flex-1 flex-col gap-8 p-6 lg:p-8">
       <PageHeader
         title="Dashboard"
         description="Your performance at a glance — P&L, win rate, average R, and what's still on the table."
+        action={
+          accounts &&
+          accounts.length > 0 && (
+            <Select
+              items={accountOptions}
+              value={accountId}
+              onValueChange={(next) => setAccountId(next ?? ALL_ACCOUNTS)}
+            >
+              <SelectTrigger aria-label="Account">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {accountOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )
+        }
       />
 
-      {loading || !view ? (
+      {error ? (
+        <LoadError title="Couldn't load your trades" error={error} onRetry={retry} />
+      ) : loading || !view ? (
         <DashboardSkeleton />
       ) : (
         <>
@@ -114,17 +150,15 @@ export default function DashboardPage() {
                 <CardTitle>Recent closed trades</CardTitle>
                 <CardDescription>Your last five completed positions.</CardDescription>
                 <CardAction>
-                  <Button variant="ghost" size="sm" render={<Link href="/trades" />}>
+                  <Link href="/trades" className={buttonVariants({ variant: "ghost", size: "sm" })}>
                     View all
                     <ArrowRight />
-                  </Button>
+                  </Link>
                 </CardAction>
               </CardHeader>
               <CardContent className="px-0">
                 {view.recentClosed.length === 0 ? (
-                  <p className="text-muted-foreground px-4 pb-4 text-sm">
-                    No closed trades yet.
-                  </p>
+                  <p className="text-muted-foreground px-4 pb-4 text-sm">No closed trades yet.</p>
                 ) : (
                   <ul className="divide-y">
                     {view.recentClosed.map((trade) => (

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { authErrorMessage } from "@/lib/supabase/auth-error";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function SignUpPage() {
@@ -36,7 +37,7 @@ export default function SignUpPage() {
     });
 
     if (signUpError) {
-      setError(signUpError.message);
+      setError(authErrorMessage(signUpError));
       setPending(false);
       return;
     }

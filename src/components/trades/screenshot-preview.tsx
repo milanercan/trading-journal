@@ -24,29 +24,37 @@ interface ScreenshotGalleryProps {
 }
 
 export function ScreenshotGallery({ paths, symbol }: ScreenshotGalleryProps) {
-  const [urls, setUrls] = useState<string[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    paths: string[];
+    urls: string[] | null;
+    error: string | null;
+  } | null>(null);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setUrls(null);
-    setError(null);
     getSignedScreenshotUrls(paths)
       .then((next) => {
         if (cancelled) return;
-        setUrls(next);
+        setResult({ paths, urls: next, error: null });
       })
       .catch((cause: unknown) => {
         if (cancelled) return;
-        setError(
-          cause instanceof Error ? cause.message : "Could not load screenshots",
-        );
+        setResult({
+          paths,
+          urls: null,
+          error: cause instanceof Error ? cause.message : "Could not load screenshots",
+        });
       });
     return () => {
       cancelled = true;
     };
   }, [paths]);
+
+  // A result for other paths is stale, so show the loading state instead.
+  const current = result?.paths === paths ? result : null;
+  const urls = current?.urls ?? null;
+  const error = current?.error ?? null;
 
   const total = paths.length;
   const goPrev = useCallback(() => {

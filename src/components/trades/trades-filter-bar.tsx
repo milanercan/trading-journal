@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Search, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,122 +13,126 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { TRADE_EMOTIONS, type TradeEmotion } from "@/types/trade";
+import { ALL, DEFAULT_FILTERS, serializeFilters, type TradesFilters } from "@/lib/trades/filters";
+import type { Account } from "@/types/account";
+import type { Setup } from "@/types/setup";
+import { TRADE_EMOTIONS } from "@/types/trade";
 
-export type TradesFilters = {
-  search: string;
-  direction: "all" | "long" | "short";
-  status: "all" | "open" | "closed";
-  outcome: "all" | "win" | "loss" | "breakeven";
-  emotion: "all" | TradeEmotion;
-  tag: "all" | string;
-};
+interface Option {
+  value: string;
+  label: string;
+}
 
-export const DEFAULT_FILTERS: TradesFilters = {
-  search: "",
-  direction: "all",
-  status: "all",
-  outcome: "all",
-  emotion: "all",
-  tag: "all",
-};
+interface FilterConfig {
+  key: Exclude<keyof TradesFilters, "search">;
+  label: string;
+  allLabel: string;
+  options: Option[];
+}
 
 interface TradesFilterBarProps {
   filters: TradesFilters;
   onChange: (filters: TradesFilters) => void;
-  availableTags: string[];
+  accounts: Account[];
+  setups: Setup[];
+  tags: string[];
 }
 
 export function TradesFilterBar({
   filters,
   onChange,
-  availableTags,
+  accounts,
+  setups,
+  tags,
 }: TradesFilterBarProps) {
-  const update = <K extends keyof TradesFilters>(
-    key: K,
-    value: TradesFilters[K],
-  ) => {
-    onChange({ ...filters, [key]: value });
-  };
+  const allConfigs: FilterConfig[] = [
+    {
+      key: "account",
+      label: "Account",
+      allLabel: "All accounts",
+      options: accounts.map((a) => ({ value: a.id, label: a.name })),
+    },
+    {
+      key: "setup",
+      label: "Setup",
+      allLabel: "All setups",
+      options: setups.map((s) => ({ value: s.id, label: s.code })),
+    },
+    {
+      key: "direction",
+      label: "Direction",
+      allLabel: "All directions",
+      options: [
+        { value: "long", label: "Long" },
+        { value: "short", label: "Short" },
+      ],
+    },
+    {
+      key: "status",
+      label: "Status",
+      allLabel: "All statuses",
+      options: [
+        { value: "open", label: "Open" },
+        { value: "closed", label: "Closed" },
+        { value: "no-trade", label: "No trade" },
+      ],
+    },
+    {
+      key: "outcome",
+      label: "Outcome",
+      allLabel: "All outcomes",
+      options: [
+        { value: "win", label: "Win" },
+        { value: "loss", label: "Loss" },
+        { value: "breakeven", label: "Breakeven" },
+      ],
+    },
+    {
+      key: "emotion",
+      label: "Emotion",
+      allLabel: "All emotions",
+      options: TRADE_EMOTIONS.map((emotion) => ({
+        value: emotion,
+        label: emotion[0].toUpperCase() + emotion.slice(1),
+      })),
+    },
+    {
+      key: "tag",
+      label: "Tag",
+      allLabel: "All tags",
+      options: tags.map((tag) => ({ value: tag, label: tag })),
+    },
+  ];
+  // Accounts, setups and tags only show up once there are some.
+  const configs = allConfigs.filter((config) => config.options.length > 0);
 
-  const activePills = describeActiveFilters(filters);
-  const hasActive = activePills.length > 0;
+  const set = (key: keyof TradesFilters, value: string) => onChange({ ...filters, [key]: value });
 
-  const clearKey = (key: keyof TradesFilters) => {
-    onChange({ ...filters, [key]: DEFAULT_FILTERS[key] });
-  };
+  const pills: Array<{ key: keyof TradesFilters; label: string; value: string }> = [];
+  if (filters.search) {
+    pills.push({ key: "search", label: "Search", value: filters.search });
+  }
+  for (const { key, label, options } of configs) {
+    const active = options.find((option) => option.value === filters[key]);
+    if (active) pills.push({ key, label, value: active.label });
+  }
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1 max-w-sm">
-          <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-          <Input
-            value={filters.search}
-            onChange={(e) => update("search", e.target.value)}
-            placeholder="Search symbol or notes…"
-            className="pl-8"
+        <SearchBox value={filters.search} onChange={(value) => set("search", value)} />
+
+        {configs.map(({ key, label, allLabel, options }) => (
+          <FilterSelect
+            key={key}
+            ariaLabel={label}
+            value={filters[key]}
+            onChange={(value) => set(key, value)}
+            options={[{ value: ALL, label: allLabel }, ...options]}
           />
-        </div>
+        ))}
 
-        <FilterSelect
-          ariaLabel="Direction"
-          value={filters.direction}
-          onChange={(v) => update("direction", v as TradesFilters["direction"])}
-          options={[
-            { value: "all", label: "All directions" },
-            { value: "long", label: "Long" },
-            { value: "short", label: "Short" },
-          ]}
-        />
-
-        <FilterSelect
-          ariaLabel="Status"
-          value={filters.status}
-          onChange={(v) => update("status", v as TradesFilters["status"])}
-          options={[
-            { value: "all", label: "All statuses" },
-            { value: "open", label: "Open" },
-            { value: "closed", label: "Closed" },
-          ]}
-        />
-
-        <FilterSelect
-          ariaLabel="Outcome"
-          value={filters.outcome}
-          onChange={(v) => update("outcome", v as TradesFilters["outcome"])}
-          options={[
-            { value: "all", label: "All outcomes" },
-            { value: "win", label: "Win" },
-            { value: "loss", label: "Loss" },
-            { value: "breakeven", label: "Breakeven" },
-          ]}
-        />
-
-        <FilterSelect
-          ariaLabel="Emotion"
-          value={filters.emotion}
-          onChange={(v) => update("emotion", v as TradesFilters["emotion"])}
-          options={[
-            { value: "all", label: "All emotions" },
-            ...TRADE_EMOTIONS.map((emotion) => ({
-              value: emotion,
-              label: emotion[0].toUpperCase() + emotion.slice(1),
-            })),
-          ]}
-        />
-
-        <FilterSelect
-          ariaLabel="Tag"
-          value={filters.tag}
-          onChange={(v) => update("tag", v)}
-          options={[
-            { value: "all", label: "All tags" },
-            ...availableTags.map((tag) => ({ value: tag, label: tag })),
-          ]}
-        />
-
-        {hasActive && (
+        {serializeFilters(filters) !== "" && (
           <Button
             variant="ghost"
             size="sm"
@@ -139,14 +144,14 @@ export function TradesFilterBar({
         )}
       </div>
 
-      {hasActive && (
+      {pills.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          {activePills.map((pill) => (
+          {pills.map((pill) => (
             <Badge key={pill.key} variant="secondary" className="gap-1">
               <span className="text-muted-foreground">{pill.label}:</span> {pill.value}
               <button
                 type="button"
-                onClick={() => clearKey(pill.key)}
+                onClick={() => set(pill.key, DEFAULT_FILTERS[pill.key])}
                 aria-label={`Clear ${pill.label}`}
                 className="text-muted-foreground hover:text-foreground inline-flex"
               >
@@ -160,6 +165,28 @@ export function TradesFilterBar({
   );
 }
 
+function SearchBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  // The value comes back through the URL with a short delay. Showing a local
+  // draft while typing keeps fast input from losing characters.
+  const [draft, setDraft] = useState<string | null>(null);
+
+  return (
+    <div className="relative max-w-sm min-w-[200px] flex-1">
+      <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+      <Input
+        value={draft ?? value}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          onChange(e.target.value);
+        }}
+        onBlur={() => setDraft(null)}
+        placeholder="Search symbol or notes…"
+        className="pl-8"
+      />
+    </div>
+  );
+}
+
 function FilterSelect({
   value,
   onChange,
@@ -168,11 +195,12 @@ function FilterSelect({
 }: {
   value: string;
   onChange: (value: string) => void;
-  options: Array<{ value: string; label: string }>;
+  options: Option[];
   ariaLabel: string;
 }) {
   return (
     <Select
+      items={options}
       value={value}
       onValueChange={(next) => {
         if (next !== null) onChange(next);
@@ -190,50 +218,4 @@ function FilterSelect({
       </SelectContent>
     </Select>
   );
-}
-
-function describeActiveFilters(filters: TradesFilters) {
-  const pills: Array<{ key: keyof TradesFilters; label: string; value: string }> = [];
-  if (filters.search) pills.push({ key: "search", label: "Search", value: filters.search });
-  if (filters.direction !== "all")
-    pills.push({ key: "direction", label: "Direction", value: filters.direction });
-  if (filters.status !== "all")
-    pills.push({ key: "status", label: "Status", value: filters.status });
-  if (filters.outcome !== "all")
-    pills.push({ key: "outcome", label: "Outcome", value: filters.outcome });
-  if (filters.emotion !== "all")
-    pills.push({ key: "emotion", label: "Emotion", value: filters.emotion });
-  if (filters.tag !== "all") pills.push({ key: "tag", label: "Tag", value: filters.tag });
-  return pills;
-}
-
-type FilterableTrade = {
-  symbol: string;
-  notes: string | null;
-  direction: "long" | "short";
-  status: "open" | "closed";
-  emotion: TradeEmotion;
-  tags: string[];
-  metrics: { outcome: "win" | "loss" | "breakeven" | null };
-};
-
-export function applyFilters<T extends FilterableTrade>(
-  trades: T[],
-  filters: TradesFilters,
-): T[] {
-  const q = filters.search.trim().toLowerCase();
-  return trades.filter((t) => {
-    if (q) {
-      const matches =
-        t.symbol.toLowerCase().includes(q) ||
-        (t.notes ?? "").toLowerCase().includes(q);
-      if (!matches) return false;
-    }
-    if (filters.direction !== "all" && t.direction !== filters.direction) return false;
-    if (filters.status !== "all" && t.status !== filters.status) return false;
-    if (filters.outcome !== "all" && t.metrics.outcome !== filters.outcome) return false;
-    if (filters.emotion !== "all" && t.emotion !== filters.emotion) return false;
-    if (filters.tag !== "all" && !t.tags.includes(filters.tag)) return false;
-    return true;
-  });
 }

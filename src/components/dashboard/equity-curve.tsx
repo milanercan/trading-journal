@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatCompactCurrency, formatCurrency, formatDate } from "@/lib/format";
+import { tradeDate } from "@/lib/trades/calendar";
 import type { TradeWithMetrics } from "@/types/trade";
 
 interface EquityCurveProps {
@@ -26,7 +27,6 @@ interface EquityCurveProps {
 }
 
 interface EquityPoint {
-  exitAt: string;
   label: string;
   pnl: number;
   cumulative: number;
@@ -34,20 +34,19 @@ interface EquityPoint {
 
 export function EquityCurve({ trades }: EquityCurveProps) {
   const data = useMemo<EquityPoint[]>(() => {
+    // Exit time is optional, so fall back to entry time. Otherwise the curve
+    // would drop trades that the Total P&L card still counts.
     const closed = trades
-      .filter((t) => t.status === "closed" && t.exitAt && t.metrics.pnl !== null)
-      .sort((a, b) => Date.parse(a.exitAt!) - Date.parse(b.exitAt!));
+      .filter((t) => t.status === "closed" && t.metrics.pnl !== null)
+      .map((t) => ({ closedAt: tradeDate(t), pnl: t.metrics.pnl ?? 0 }))
+      .sort((a, b) => Date.parse(a.closedAt) - Date.parse(b.closedAt));
 
-    let running = 0;
-    return closed.map((t) => {
-      running += t.metrics.pnl ?? 0;
-      return {
-        exitAt: t.exitAt!,
-        label: formatDate(t.exitAt),
-        pnl: t.metrics.pnl ?? 0,
-        cumulative: running,
-      };
-    });
+    const points: EquityPoint[] = [];
+    for (const { closedAt, pnl } of closed) {
+      const previous = points.at(-1)?.cumulative ?? 0;
+      points.push({ label: formatDate(closedAt), pnl, cumulative: previous + pnl });
+    }
+    return points;
   }, [trades]);
 
   return (

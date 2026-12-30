@@ -4,9 +4,10 @@ import { use } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/layout/page-header";
 import { TradeForm } from "@/components/trades/trade-form";
 import { useTrade } from "@/hooks/use-trades";
@@ -17,15 +18,15 @@ export default function EditTradePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { trade, loading, notFound } = useTrade(id);
+  const { trade, loading, notFound, error, retry } = useTrade(id);
 
   return (
     <div className="flex flex-1 flex-col gap-8 p-6 lg:p-8">
       <div>
-        <Button variant="ghost" size="sm" render={<Link href={`/trades/${id}`} />}>
+        <Link href={`/trades/${id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
           <ArrowLeft />
           Back to trade
-        </Button>
+        </Link>
       </div>
 
       <PageHeader
@@ -34,6 +35,10 @@ export default function EditTradePage({
       />
 
       {loading && <FormSkeleton />}
+
+      {error && (
+        <LoadError title="Couldn't load this trade" error={error} onRetry={retry} />
+      )}
 
       {notFound && !loading && (
         <Card>

@@ -94,17 +94,12 @@ function localDatetimeToIso(value: string): string {
   return new Date(value).toISOString();
 }
 
-// Columns the trade form writes. Account/setup are deferred to Phase B, so they
-// stay out. Stock-style price fields are no longer collected by the form and are
-// always written as null (kept nullable in the schema for cross-market trades).
+// Columns the trade form writes. Stock-style price fields are no longer
+// collected by the form and are always written as null (kept nullable in the
+// schema for cross-market trades).
 type FormColumns = Omit<
   TradeRow,
-  | "id"
-  | "screenshot_paths"
-  | "created_at"
-  | "updated_at"
-  | "account_id"
-  | "setup_id"
+  "id" | "screenshot_paths" | "created_at" | "updated_at"
 >;
 
 function formToColumns(input: TradeFormValues): FormColumns {
@@ -113,6 +108,8 @@ function formToColumns(input: TradeFormValues): FormColumns {
     asset_class: input.assetClass,
     direction: input.direction,
     status: input.status,
+    account_id: input.accountId,
+    setup_id: input.setupId,
     entry_price: null,
     exit_price: null,
     quantity: null,

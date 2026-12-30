@@ -3,7 +3,7 @@
 import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
@@ -22,10 +22,10 @@ export function TopNav() {
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        <Button size="sm" render={<Link href="/trades/new" />}>
+        <Link href="/trades/new" className={buttonVariants({ size: "sm" })}>
           <Plus />
           <span className="hidden sm:inline">New trade</span>
-        </Button>
+        </Link>
       </div>
     </header>
   );

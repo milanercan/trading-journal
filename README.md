@@ -61,10 +61,11 @@ Siehe [`.env.local.example`](.env.local.example). Du brauchst ein kostenloses [S
 
 ## 🗺 Roadmap
 
-- [ ] Trades aus Broker/CSV importieren
+- [x] Dashboard-Kennzahlen (Trefferquote, Erwartungswert, R-Multiples)
+- [x] Futures-Workflow mit direkter P&L-Eingabe
+- [x] Unterstützung mehrerer Accounts & Setup-Bibliothek
+- [x] Kalenderansicht mit P&L pro Tag
 - [ ] KI-gestützte Muster- & Fehlererkennung (manuell, kostenkontrolliert)
-- [ ] Weitere Dashboard-Kennzahlen (Trefferquote, Erwartungswert, R-Multiples)
-- [ ] Unterstützung mehrerer Accounts
 
 ## 📄 Lizenz
 

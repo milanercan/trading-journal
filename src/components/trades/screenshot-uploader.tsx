@@ -30,7 +30,6 @@ export function ScreenshotUploader({
   const [error, setError] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
-  const [objectUrls, setObjectUrls] = useState<Map<File, string>>(new Map());
 
   const visibleExisting = existingPaths.filter((p) => !removed.includes(p));
 
@@ -59,34 +58,6 @@ export function ScreenshotUploader({
       cancelled = true;
     };
   }, [visibleExisting, signedUrls]);
-
-  useEffect(() => {
-    setObjectUrls((prev) => {
-      const next = new Map(prev);
-      // Drop URLs for files that were removed
-      for (const [file, url] of next) {
-        if (!added.includes(file)) {
-          URL.revokeObjectURL(url);
-          next.delete(file);
-        }
-      }
-      // Create URLs for newly added files
-      for (const file of added) {
-        if (!next.has(file)) {
-          next.set(file, URL.createObjectURL(file));
-        }
-      }
-      return next;
-    });
-  }, [added]);
-
-  useEffect(() => {
-    return () => {
-      objectUrls.forEach((url) => URL.revokeObjectURL(url));
-    };
-    // run only on unmount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const totalCount = visibleExisting.length + added.length;
   const remainingSlots = Math.max(0, SCREENSHOTS_PER_TRADE_MAX - totalCount);
@@ -177,10 +148,9 @@ export function ScreenshotUploader({
           />
         ))}
         {added.map((file) => (
-          <Thumbnail
+          <PendingThumbnail
             key={`${file.name}-${file.size}-${file.lastModified}`}
-            url={objectUrls.get(file)}
-            label="New"
+            file={file}
             onRemove={() => removePending(file)}
             disabled={disabled}
           />
@@ -239,6 +209,32 @@ export function ScreenshotUploader({
   );
 }
 
+function PendingThumbnail({
+  file,
+  onRemove,
+  disabled,
+}: {
+  file: File;
+  onRemove: () => void;
+  disabled?: boolean;
+}) {
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // The object URL lives exactly as long as this thumbnail shows the file.
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    if (imgRef.current) imgRef.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  return (
+    <ThumbnailFrame label="New" onRemove={onRemove} disabled={disabled}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img ref={imgRef} alt="New screenshot" className="h-full w-full object-cover" />
+    </ThumbnailFrame>
+  );
+}
+
 function Thumbnail({
   url,
   label,
@@ -251,7 +247,7 @@ function Thumbnail({
   disabled?: boolean;
 }) {
   return (
-    <div className="border-border relative aspect-video overflow-hidden rounded-md border bg-black/40">
+    <ThumbnailFrame label={label} onRemove={onRemove} disabled={disabled}>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -264,6 +260,24 @@ function Thumbnail({
           <Loader2 className="size-4 animate-spin" />
         </div>
       )}
+    </ThumbnailFrame>
+  );
+}
+
+function ThumbnailFrame({
+  label,
+  onRemove,
+  disabled,
+  children,
+}: {
+  label: string;
+  onRemove: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="border-border relative aspect-video overflow-hidden rounded-md border bg-black/40">
+      {children}
       <button
         type="button"
         onClick={onRemove}

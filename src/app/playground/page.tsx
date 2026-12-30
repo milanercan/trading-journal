@@ -151,7 +151,16 @@ export default function PlaygroundPage() {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="market">Market type</Label>
-              <Select defaultValue="forex">
+              <Select
+                defaultValue="forex"
+                items={{
+                  forex: "Forex",
+                  stocks: "Stocks",
+                  crypto: "Crypto",
+                  futures: "Futures",
+                  options: "Options",
+                }}
+              >
                 <SelectTrigger id="market">
                   <SelectValue />
                 </SelectTrigger>

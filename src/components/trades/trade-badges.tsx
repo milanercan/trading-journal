@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Circle, CircleCheck } from "lucide-react";
+import { ArrowDown, ArrowUp, Circle, CircleCheck, Eye } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,15 @@ export function TradeStatusBadge({
     <Badge variant={isOpen ? "default" : "secondary"} className={cn("gap-1", className)}>
       {isOpen ? <Circle /> : <CircleCheck />}
       {isOpen ? "Open" : "Closed"}
+    </Badge>
+  );
+}
+
+export function NoTradeBadge() {
+  return (
+    <Badge variant="outline" className="text-muted-foreground gap-1">
+      <Eye />
+      No trade
     </Badge>
   );
 }

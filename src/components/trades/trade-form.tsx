@@ -2,20 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm, Controller, type Resolver } from "react-hook-form";
+import { useForm, useWatch, Controller, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { AccountField } from "@/components/accounts/account-field";
+import { SetupField } from "@/components/setups/setup-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -48,11 +44,48 @@ const ASSET_CLASS_OPTIONS = [
   { value: "options", label: "Options" },
 ] as const;
 
-const EXECUTION_OPTIONS = [1, 2, 3, 4, 5] as const;
+const DIRECTION_OPTIONS = [
+  { value: "long", label: "Long" },
+  { value: "short", label: "Short" },
+] as const;
+
+const STATUS_OPTIONS = [
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+] as const;
+
+const EMOTION_OPTIONS = TRADE_EMOTIONS.map((value) => ({
+  value,
+  label: capitalize(value),
+}));
+
+const EXECUTION_OPTIONS = ([1, 2, 3, 4, 5] as const).map((score) => ({
+  value: String(score),
+  label: `${score} — ${EXECUTION_QUALITY_LABELS[score]}`,
+}));
 
 // Base UI Select can't use "" as an item value, so optional-enum selects use a
 // sentinel for the "none" choice and map it back to "" (schema collapses to null).
 const NONE = "__none__";
+
+const RATING_OPTIONS = [
+  { value: NONE, label: "No rating" },
+  ...TRADE_RATINGS.map((value) => ({ value, label: value })),
+];
+
+const SESSION_OPTIONS = [
+  { value: NONE, label: "No session" },
+  ...TRADE_SESSIONS.map((value) => ({ value, label: value })),
+];
+
+const BIAS_OPTIONS = [
+  { value: NONE, label: "No bias" },
+  ...TRADE_BIASES.map((value) => ({ value, label: capitalize(value) })),
+];
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
 interface TradeFormProps {
   mode: "create" | "edit";
@@ -83,6 +116,8 @@ function buildDefaultValues(initial?: Trade): TradeFormInput {
       assetClass: "futures",
       direction: "long",
       status: "closed",
+      accountId: "",
+      setupId: "",
       entryAt: nowLocalDatetime(),
       exitAt: nowLocalDatetime(),
       pnlOverride: "" as unknown as number,
@@ -106,6 +141,8 @@ function buildDefaultValues(initial?: Trade): TradeFormInput {
     assetClass: initial.assetClass,
     direction: initial.direction,
     status: initial.status,
+    accountId: initial.accountId ?? "",
+    setupId: initial.setupId ?? "",
     entryAt: isoToLocalDatetime(initial.entryAt),
     exitAt: isoToLocalDatetime(initial.exitAt),
     pnlOverride: numToInput(initial.pnlOverride) as unknown as number,
@@ -131,9 +168,11 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
   const [removed, setRemoved] = useState<string[]>([]);
 
   // zodResolver typing has known drift across zod 4.x minors against @hookform/resolvers — cast is runtime-safe.
-  const resolver = zodResolver(
-    tradeFormSchema as never,
-  ) as Resolver<TradeFormInput, unknown, TradeFormValues>;
+  const resolver = zodResolver(tradeFormSchema as never) as Resolver<
+    TradeFormInput,
+    unknown,
+    TradeFormValues
+  >;
 
   const form = useForm<TradeFormInput, unknown, TradeFormValues>({
     resolver,
@@ -141,420 +180,526 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
     mode: "onBlur",
   });
 
-  const status = form.watch("status");
+  const status = useWatch({ control: form.control, name: "status" });
   const isClosed = status === "closed";
-  const isNoTrade = form.watch("isNoTrade");
+  const isNoTrade = useWatch({ control: form.control, name: "isNoTrade" });
 
   const onSubmit = form.handleSubmit(async (values) => {
     setSubmitting(true);
     try {
       if (mode === "create") {
         const created = await tradeRepo.create(values, added);
-        toast.success(`Logged ${created.symbol} trade`);
+        toast.success(
+          created.isNoTrade
+            ? `Saved no-trade for ${created.symbol}`
+            : `Logged ${created.symbol} trade`,
+        );
         router.push(`/trades/${created.id}`);
       } else if (initialTrade) {
         const updated = await tradeRepo.update(initialTrade.id, values, {
           added,
           removed,
         });
-        toast.success(`Updated ${updated.symbol} trade`);
+        toast.success(`Updated ${updated.symbol}`);
         router.push(`/trades/${updated.id}`);
       }
       router.refresh();
     } catch (cause) {
-      toast.error(
-        cause instanceof Error ? cause.message : "Could not save the trade",
-      );
+      toast.error(cause instanceof Error ? cause.message : "Could not save the trade");
       setSubmitting(false);
     }
   });
 
   const errors = form.formState.errors;
 
+  // Shared between the full form and the short no-trade form.
+  const setupField = (
+    <Controller
+      control={form.control}
+      name="setupId"
+      render={({ field }) => <SetupField value={field.value ?? ""} onChange={field.onChange} />}
+    />
+  );
+
+  const symbolField = (
+    <Field label="Symbol" htmlFor="symbol" error={errors.symbol?.message}>
+      <Input
+        id="symbol"
+        placeholder="NQ"
+        autoComplete="off"
+        autoCapitalize="characters"
+        {...form.register("symbol")}
+      />
+    </Field>
+  );
+
+  const entryAtField = (
+    <Field
+      label={isNoTrade ? "Date and time" : "Entered at"}
+      htmlFor="entryAt"
+      error={errors.entryAt?.message}
+    >
+      <Input id="entryAt" type="datetime-local" {...form.register("entryAt")} />
+    </Field>
+  );
+
+  const sessionField = (
+    <Controller
+      control={form.control}
+      name="session"
+      render={({ field }) => (
+        <Field label="Session" htmlFor="session">
+          <Select
+            items={SESSION_OPTIONS}
+            value={field.value ? String(field.value) : NONE}
+            onValueChange={(value) => field.onChange(value && value !== NONE ? value : "")}
+          >
+            <SelectTrigger id="session" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SESSION_OPTIONS.map((opt) => (
+                <SelectItem
+                  key={opt.value}
+                  value={opt.value}
+                  className={cn(opt.value === NONE && "text-muted-foreground")}
+                >
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
+    />
+  );
+
+  const newsField = (
+    <Field label="News event" htmlFor="newsEvent" error={errors.newsEvent?.message}>
+      <Input
+        id="newsEvent"
+        placeholder="FOMC, CPI, none…"
+        autoComplete="off"
+        {...form.register("newsEvent")}
+      />
+    </Field>
+  );
+
+  const notesField = (
+    <Field
+      label="Notes"
+      htmlFor="notes"
+      error={errors.notes?.message}
+      hint={isNoTrade ? undefined : "What happened — the technical narrative."}
+      className="sm:col-span-2"
+    >
+      <Textarea
+        id="notes"
+        rows={5}
+        placeholder={
+          isNoTrade
+            ? "What you saw and why you didn't take it…"
+            : "Setup, entry trigger, how price reacted…"
+        }
+        {...form.register("notes")}
+      />
+    </Field>
+  );
+
+  const lessonsField = (
+    <Field
+      label="Lessons"
+      htmlFor="lessons"
+      error={errors.lessons?.message}
+      hint="What can you do better next time?"
+      className="sm:col-span-2"
+    >
+      <Textarea
+        id="lessons"
+        rows={4}
+        placeholder="Psychology, mistakes, corrections for next time…"
+        {...form.register("lessons")}
+      />
+    </Field>
+  );
+
+  const noTradeToggle = (
+    <Controller
+      control={form.control}
+      name="isNoTrade"
+      render={({ field }) => (
+        <label
+          htmlFor="isNoTrade"
+          className="border-input bg-muted/20 hover:bg-muted/40 flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 transition-colors"
+        >
+          <div>
+            <span className="text-sm font-medium">No-trade entry</span>
+            <p className="text-muted-foreground text-xs">
+              You watched but didn&apos;t take a position. Shows a shorter form.
+            </p>
+          </div>
+          <input
+            id="isNoTrade"
+            type="checkbox"
+            className="accent-primary size-4"
+            checked={field.value ?? false}
+            onChange={(e) => field.onChange(e.target.checked)}
+          />
+        </label>
+      )}
+    />
+  );
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Setup</CardTitle>
-          <CardDescription>What you traded and which way.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Field label="Symbol" htmlFor="symbol" error={errors.symbol?.message}>
-            <Input
-              id="symbol"
-              placeholder="NQ"
-              autoComplete="off"
-              autoCapitalize="characters"
-              {...form.register("symbol")}
-            />
-          </Field>
+      {noTradeToggle}
 
-          <Controller
-            control={form.control}
-            name="assetClass"
-            render={({ field }) => (
-              <Field label="Asset class" htmlFor="assetClass" error={errors.assetClass?.message}>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="assetClass" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ASSET_CLASS_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
+      {isNoTrade ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>What you saw</CardTitle>
+            <CardDescription>Just enough to remember why you stayed out.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            {symbolField}
+            {setupField}
+            {entryAtField}
+            {sessionField}
+            {newsField}
+            {notesField}
+            {lessonsField}
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>Trade</CardTitle>
+              <CardDescription>What you traded and which way.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="accountId"
+                render={({ field }) => (
+                  <AccountField
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    autoSelect={mode === "create"}
+                  />
+                )}
+              />
 
-          <Controller
-            control={form.control}
-            name="direction"
-            render={({ field }) => (
-              <Field label="Direction" htmlFor="direction" error={errors.direction?.message}>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="direction" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="long">Long</SelectItem>
-                    <SelectItem value="short">Short</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
+              {setupField}
 
-          <Controller
-            control={form.control}
-            name="status"
-            render={({ field }) => (
-              <Field label="Status" htmlFor="status" error={errors.status?.message}>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="status" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="open">Open</SelectItem>
-                    <SelectItem value="closed">Closed</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
-        </CardContent>
-      </Card>
+              {symbolField}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Result</CardTitle>
-          <CardDescription>
-            Your dollar result for this trade — enter it directly. Negative for a loss.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Controller
-            control={form.control}
-            name="isNoTrade"
-            render={({ field }) => (
-              <label
-                htmlFor="isNoTrade"
-                className="border-input bg-muted/20 hover:bg-muted/40 flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 transition-colors sm:col-span-2"
-              >
-                <div>
-                  <span className="text-sm font-medium">No-trade entry</span>
-                  <p className="text-muted-foreground text-xs">
-                    A journaled observation with no position taken. Skips the result.
-                  </p>
-                </div>
-                <input
-                  id="isNoTrade"
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={field.value ?? false}
-                  onChange={(e) => field.onChange(e.target.checked)}
-                />
-              </label>
-            )}
-          />
+              <Controller
+                control={form.control}
+                name="assetClass"
+                render={({ field }) => (
+                  <Field
+                    label="Asset class"
+                    htmlFor="assetClass"
+                    error={errors.assetClass?.message}
+                  >
+                    <Select
+                      items={ASSET_CLASS_OPTIONS}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <SelectTrigger id="assetClass" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ASSET_CLASS_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              />
 
-          <Field
-            label="Result (P&L $)"
-            htmlFor="pnlOverride"
-            error={errors.pnlOverride?.message}
-            hint={isNoTrade ? "Disabled for no-trade entries" : undefined}
-          >
-            <Input
-              id="pnlOverride"
-              type="number"
-              step="any"
-              inputMode="decimal"
-              placeholder="-417.80"
-              disabled={isNoTrade}
-              {...form.register("pnlOverride")}
-            />
-          </Field>
+              <Controller
+                control={form.control}
+                name="direction"
+                render={({ field }) => (
+                  <Field label="Direction" htmlFor="direction" error={errors.direction?.message}>
+                    <Select
+                      items={DIRECTION_OPTIONS}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <SelectTrigger id="direction" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DIRECTION_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              />
 
-          <Field label="Contracts" htmlFor="contracts" error={errors.contracts?.message}>
-            <Input
-              id="contracts"
-              type="number"
-              step="any"
-              inputMode="decimal"
-              placeholder="2"
-              disabled={isNoTrade}
-              {...form.register("contracts")}
-            />
-          </Field>
+              <Controller
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <Field label="Status" htmlFor="status" error={errors.status?.message}>
+                    <Select
+                      items={STATUS_OPTIONS}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <SelectTrigger id="status" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STATUS_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              />
+            </CardContent>
+          </Card>
 
-          <Field
-            label="Manual R"
-            htmlFor="rMultipleManual"
-            error={errors.rMultipleManual?.message}
-            hint="Optional — your own R-multiple for this trade"
-          >
-            <Input
-              id="rMultipleManual"
-              type="number"
-              step="any"
-              inputMode="decimal"
-              placeholder="1.5"
-              disabled={isNoTrade}
-              {...form.register("rMultipleManual")}
-            />
-          </Field>
-
-          <Field label="Entered at" htmlFor="entryAt" error={errors.entryAt?.message}>
-            <Input id="entryAt" type="datetime-local" {...form.register("entryAt")} />
-          </Field>
-
-          <Field
-            label="Exited at"
-            htmlFor="exitAt"
-            error={errors.exitAt?.message}
-            hint={!isClosed ? "Available once trade is closed" : undefined}
-          >
-            <Input
-              id="exitAt"
-              type="datetime-local"
-              disabled={!isClosed}
-              {...form.register("exitAt")}
-            />
-          </Field>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Context</CardTitle>
-          <CardDescription>Setup quality, session, bias, and any news around it.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Controller
-            control={form.control}
-            name="rating"
-            render={({ field }) => (
-              <Field label="Rating" htmlFor="rating">
-                <Select
-                  value={field.value ? String(field.value) : NONE}
-                  onValueChange={(value) => field.onChange(value && value !== NONE ? value : "")}
-                >
-                  <SelectTrigger id="rating" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE} className="text-muted-foreground">
-                      No rating
-                    </SelectItem>
-                    {TRADE_RATINGS.map((opt) => (
-                      <SelectItem key={opt} value={opt}>
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="session"
-            render={({ field }) => (
-              <Field label="Session" htmlFor="session">
-                <Select
-                  value={field.value ? String(field.value) : NONE}
-                  onValueChange={(value) => field.onChange(value && value !== NONE ? value : "")}
-                >
-                  <SelectTrigger id="session" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE} className="text-muted-foreground">
-                      No session
-                    </SelectItem>
-                    {TRADE_SESSIONS.map((opt) => (
-                      <SelectItem key={opt} value={opt}>
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="bias"
-            render={({ field }) => (
-              <Field label="Bias" htmlFor="bias">
-                <Select
-                  value={field.value ? String(field.value) : NONE}
-                  onValueChange={(value) => field.onChange(value && value !== NONE ? value : "")}
-                >
-                  <SelectTrigger id="bias" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE} className="text-muted-foreground">
-                      No bias
-                    </SelectItem>
-                    {TRADE_BIASES.map((opt) => (
-                      <SelectItem key={opt} value={opt} className="capitalize">
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
-          <Field label="News event" htmlFor="newsEvent" error={errors.newsEvent?.message}>
-            <Input
-              id="newsEvent"
-              placeholder="FOMC, CPI, none…"
-              autoComplete="off"
-              {...form.register("newsEvent")}
-            />
-          </Field>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Process</CardTitle>
-          <CardDescription>How you felt and how you executed — the part most journals skip.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Controller
-            control={form.control}
-            name="emotion"
-            render={({ field }) => (
-              <Field label="Dominant emotion" htmlFor="emotion" error={errors.emotion?.message}>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="emotion" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TRADE_EMOTIONS.map((emotion) => (
-                      <SelectItem key={emotion} value={emotion} className="capitalize">
-                        {emotion}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
-
-          <Controller
-            control={form.control}
-            name="executionQuality"
-            render={({ field }) => (
+          <Card>
+            <CardHeader>
+              <CardTitle>Result</CardTitle>
+              <CardDescription>
+                Your dollar result for this trade — enter it directly. Negative for a loss.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Execution quality"
-                htmlFor="executionQuality"
-                error={errors.executionQuality?.message}
+                label="Result (P&L $)"
+                htmlFor="pnlOverride"
+                error={errors.pnlOverride?.message}
               >
-                <Select
-                  value={String(field.value ?? "")}
-                  onValueChange={(value) => field.onChange(Number(value))}
-                >
-                  <SelectTrigger id="executionQuality" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {EXECUTION_OPTIONS.map((score) => (
-                      <SelectItem key={score} value={String(score)}>
-                        {score} — {EXECUTION_QUALITY_LABELS[score]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
-
-          <Controller
-            control={form.control}
-            name="tags"
-            render={({ field, fieldState }) => (
-              <Field
-                label="Tags"
-                htmlFor="tags"
-                error={fieldState.error?.message}
-                hint="Press Enter or comma to add. Up to 10."
-                className="sm:col-span-2"
-              >
-                <TagsInput
-                  id="tags"
-                  value={field.value ?? []}
-                  onChange={field.onChange}
+                <Input
+                  id="pnlOverride"
+                  type="number"
+                  step="any"
+                  inputMode="decimal"
+                  placeholder="-417.80"
+                  {...form.register("pnlOverride")}
                 />
               </Field>
-            )}
-          />
 
-          <Field
-            label="Notes"
-            htmlFor="notes"
-            error={errors.notes?.message}
-            hint="What happened — the technical narrative."
-            className="sm:col-span-2"
-          >
-            <Textarea
-              id="notes"
-              rows={5}
-              placeholder="Setup, entry trigger, how price reacted…"
-              {...form.register("notes")}
-            />
-          </Field>
+              <Field label="Contracts" htmlFor="contracts" error={errors.contracts?.message}>
+                <Input
+                  id="contracts"
+                  type="number"
+                  step="any"
+                  inputMode="decimal"
+                  placeholder="2"
+                  {...form.register("contracts")}
+                />
+              </Field>
 
-          <Field
-            label="Lessons"
-            htmlFor="lessons"
-            error={errors.lessons?.message}
-            hint="What can you do better next time?"
-            className="sm:col-span-2"
-          >
-            <Textarea
-              id="lessons"
-              rows={4}
-              placeholder="Psychology, mistakes, corrections for next time…"
-              {...form.register("lessons")}
-            />
-          </Field>
-        </CardContent>
-      </Card>
+              <Field
+                label="Manual R"
+                htmlFor="rMultipleManual"
+                error={errors.rMultipleManual?.message}
+                hint="Optional — your own R-multiple for this trade"
+              >
+                <Input
+                  id="rMultipleManual"
+                  type="number"
+                  step="any"
+                  inputMode="decimal"
+                  placeholder="1.5"
+                  {...form.register("rMultipleManual")}
+                />
+              </Field>
+
+              {entryAtField}
+
+              {isClosed && (
+                <Field label="Exited at" htmlFor="exitAt" error={errors.exitAt?.message}>
+                  <Input id="exitAt" type="datetime-local" {...form.register("exitAt")} />
+                </Field>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Context</CardTitle>
+              <CardDescription>
+                Setup quality, session, bias, and any news around it.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="rating"
+                render={({ field }) => (
+                  <Field label="Rating" htmlFor="rating">
+                    <Select
+                      items={RATING_OPTIONS}
+                      value={field.value ? String(field.value) : NONE}
+                      onValueChange={(value) =>
+                        field.onChange(value && value !== NONE ? value : "")
+                      }
+                    >
+                      <SelectTrigger id="rating" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {RATING_OPTIONS.map((opt) => (
+                          <SelectItem
+                            key={opt.value}
+                            value={opt.value}
+                            className={cn(opt.value === NONE && "text-muted-foreground")}
+                          >
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              />
+              {sessionField}
+              <Controller
+                control={form.control}
+                name="bias"
+                render={({ field }) => (
+                  <Field label="Bias" htmlFor="bias">
+                    <Select
+                      items={BIAS_OPTIONS}
+                      value={field.value ? String(field.value) : NONE}
+                      onValueChange={(value) =>
+                        field.onChange(value && value !== NONE ? value : "")
+                      }
+                    >
+                      <SelectTrigger id="bias" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BIAS_OPTIONS.map((opt) => (
+                          <SelectItem
+                            key={opt.value}
+                            value={opt.value}
+                            className={cn(opt.value === NONE && "text-muted-foreground")}
+                          >
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              />
+              {newsField}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Process</CardTitle>
+              <CardDescription>
+                How you felt and how you executed — the part most journals skip.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="emotion"
+                render={({ field }) => (
+                  <Field label="Dominant emotion" htmlFor="emotion" error={errors.emotion?.message}>
+                    <Select
+                      items={EMOTION_OPTIONS}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <SelectTrigger id="emotion" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {EMOTION_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              />
+
+              <Controller
+                control={form.control}
+                name="executionQuality"
+                render={({ field }) => (
+                  <Field
+                    label="Execution quality"
+                    htmlFor="executionQuality"
+                    error={errors.executionQuality?.message}
+                  >
+                    <Select
+                      items={EXECUTION_OPTIONS}
+                      value={String(field.value ?? "")}
+                      onValueChange={(value) => field.onChange(Number(value))}
+                    >
+                      <SelectTrigger id="executionQuality" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {EXECUTION_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              />
+
+              <Controller
+                control={form.control}
+                name="tags"
+                render={({ field, fieldState }) => (
+                  <Field
+                    label="Tags"
+                    htmlFor="tags"
+                    error={fieldState.error?.message}
+                    hint="Press Enter or comma to add. Up to 10."
+                    className="sm:col-span-2"
+                  >
+                    <TagsInput id="tags" value={field.value ?? []} onChange={field.onChange} />
+                  </Field>
+                )}
+              />
+
+              {notesField}
+
+              {lessonsField}
+            </CardContent>
+          </Card>
+        </>
+      )}
 
       <Card>
         <CardHeader>
           <CardTitle>Screenshots</CardTitle>
           <CardDescription>
-            Optional. Attach charts, positions, or anything visual that helps the
-            trade make sense later.
+            Optional. Attach charts, positions, or anything visual that helps the trade make sense
+            later.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -572,17 +717,12 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
       </Card>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => router.back()}
-          disabled={submitting}
-        >
+        <Button type="button" variant="ghost" onClick={() => router.back()} disabled={submitting}>
           Cancel
         </Button>
         <Button type="submit" disabled={submitting}>
           {submitting && <Loader2 className="animate-spin" />}
-          {mode === "create" ? "Log trade" : "Save changes"}
+          {mode === "edit" ? "Save changes" : isNoTrade ? "Save no-trade" : "Log trade"}
         </Button>
       </div>
     </form>
@@ -648,7 +788,7 @@ function TagsInput({
   return (
     <div
       className={cn(
-        "flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-transparent p-2 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30",
+        "border-input focus-within:border-ring focus-within:ring-ring/50 dark:bg-input/30 flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border bg-transparent p-2 transition-colors focus-within:ring-3",
       )}
     >
       {value.map((tag) => (
@@ -679,7 +819,7 @@ function TagsInput({
         onBlur={() => {
           if (draft.trim()) addTag(draft);
         }}
-        className="min-w-[120px] flex-1 border-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        className="placeholder:text-muted-foreground min-w-[120px] flex-1 border-none bg-transparent text-sm outline-none"
         placeholder={value.length === 0 ? "type and press Enter…" : ""}
       />
     </div>

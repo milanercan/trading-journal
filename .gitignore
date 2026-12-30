@@ -47,6 +47,7 @@ next-env.d.ts
 /b701aec8-81ec-40dd-b8a5-45dbf9a939de_ExportBlock-e68d6da3-457f-4b98-af5e-e82a52a97644/
 
 # editor / OS
+/.claude/
 .idea/
 .vscode/
 Thumbs.db

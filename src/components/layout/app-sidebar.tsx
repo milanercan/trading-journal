@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, LineChart, Receipt, Settings, Sparkles } from "lucide-react";
+import { CalendarDays, Layers, LayoutDashboard, LineChart, Receipt, Settings, Sparkles, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -28,6 +28,9 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { title: "Trades", href: "/trades", icon: Receipt, matchPrefix: true },
+  { title: "Calendar", href: "/calendar", icon: CalendarDays },
+  { title: "Setups", href: "/setups", icon: Layers },
+  { title: "Accounts", href: "/accounts", icon: Wallet },
   { title: "AI Review", href: "/review", icon: Sparkles },
 ];
 
