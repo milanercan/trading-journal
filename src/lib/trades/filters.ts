@@ -1,4 +1,9 @@
-import { TRADE_EMOTIONS, type TradeEmotion, type TradeWithMetrics } from "@/types/trade";
+import {
+  TRADE_EMOTIONS,
+  type Trade,
+  type TradeEmotion,
+  type TradeWithMetrics,
+} from "@/types/trade";
 
 export const ALL = "all";
 
@@ -67,6 +72,13 @@ export function serializeFilters(filters: TradesFilters): string {
   return params.toString();
 }
 
+/** `q` must be trimmed and lower case. */
+export function matchesSearch(trade: Trade, q: string): boolean {
+  return [trade.symbol, trade.notes, trade.lessons, trade.newsEvent, ...trade.tags].some((text) =>
+    text?.toLowerCase().includes(q),
+  );
+}
+
 export function applyFilters(
   trades: TradeWithMetrics[],
   filters: TradesFilters,
@@ -75,9 +87,7 @@ export function applyFilters(
   const matches = (filter: string, value: string | null) => filter === ALL || filter === value;
 
   return trades.filter((t) => {
-    if (q && !t.symbol.toLowerCase().includes(q) && !(t.notes ?? "").toLowerCase().includes(q)) {
-      return false;
-    }
+    if (q && !matchesSearch(t, q)) return false;
     // No-trade entries store a default direction and emotion the user never chose.
     return (
       matches(filters.account, t.accountId) &&

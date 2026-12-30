@@ -180,7 +180,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (value: strin
           onChange(e.target.value);
         }}
         onBlur={() => setDraft(null)}
-        placeholder="Search symbol or notes…"
+        placeholder="Search symbol, notes, lessons…"
         className="pl-8"
       />
     </div>

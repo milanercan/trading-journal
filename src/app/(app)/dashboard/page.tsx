@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowRight, ArrowUpRight, DollarSign, Percent, Target } from "lucide-react";
+import { ArrowRight, ArrowUpRight, DollarSign, Percent, Scale, Target } from "lucide-react";
 
 import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/layout/page-header";
 import { EquityCurve } from "@/components/dashboard/equity-curve";
-import { PnlByEmotion } from "@/components/dashboard/pnl-by-emotion";
+import { PnlBreakdown } from "@/components/dashboard/pnl-breakdown";
 import { StatCard } from "@/components/dashboard/stat-card";
 import {
   TradeDirectionBadge,
@@ -30,16 +30,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  formatCompactCurrency,
   formatCurrency,
   formatPercent,
   formatRMultiple,
   formatRelativeFromNowOr,
 } from "@/lib/format";
 import { useAccounts } from "@/hooks/use-accounts";
+import { useSetups } from "@/hooks/use-setups";
 import { useTrades } from "@/hooks/use-trades";
 import { computeAggregates } from "@/lib/trades/aggregates";
 import { withMetricsAll } from "@/lib/trades/metrics";
@@ -49,6 +48,7 @@ const ALL_ACCOUNTS = "all";
 export default function DashboardPage() {
   const { trades: raw, loading, error, retry } = useTrades();
   const { accounts } = useAccounts();
+  const { setups } = useSetups();
   const [accountId, setAccountId] = useState(ALL_ACCOUNTS);
 
   const accountOptions = [
@@ -76,7 +76,7 @@ export default function DashboardPage() {
     <div className="flex flex-1 flex-col gap-8 p-6 lg:p-8">
       <PageHeader
         title="Dashboard"
-        description="Your performance at a glance — P&L, win rate, average R, and what's still on the table."
+        description="Your performance at a glance."
         action={
           accounts &&
           accounts.length > 0 && (
@@ -126,26 +126,32 @@ export default function DashboardPage() {
               hint={
                 view.stats.expectancy !== null
                   ? `Expectancy ${formatCurrency(view.stats.expectancy)} / trade`
-                  : "Set stops to compute R"
+                  : view.stats.avgRMultiple === null
+                    ? "Add R to your trades to see this"
+                    : undefined
               }
               icon={Target}
               valueClassName={pnlTextClass(view.stats.avgRMultiple)}
             />
             <StatCard
-              label="Open positions"
-              value={String(view.stats.openTrades)}
-              hint={`${view.stats.totalTrades} trades logged total`}
-              icon={Activity}
+              label="Avg win / loss"
+              value={
+                view.stats.avgWin !== null && view.stats.avgLoss !== null
+                  ? `${(view.stats.avgWin / -view.stats.avgLoss).toFixed(2)}×`
+                  : "—"
+              }
+              hint={`${formatCurrency(view.stats.avgWin)} avg win · ${formatCurrency(view.stats.avgLoss)} avg loss`}
+              icon={Scale}
             />
           </section>
 
           <section className="grid gap-6 lg:grid-cols-2">
             <EquityCurve trades={view.trades} />
-            <PnlByEmotion trades={view.trades} />
+            <PnlBreakdown trades={view.trades} setups={setups ?? []} />
           </section>
 
           <div className="grid gap-6 xl:grid-cols-3">
-            <Card className="xl:col-span-2">
+            <Card className={view.openPositions.length > 0 ? "xl:col-span-2" : "xl:col-span-3"}>
               <CardHeader>
                 <CardTitle>Recent closed trades</CardTitle>
                 <CardDescription>Your last five completed positions.</CardDescription>
@@ -173,7 +179,7 @@ export default function DashboardPage() {
                               <TradeDirectionBadge direction={trade.direction} />
                             </div>
                             <p className="text-muted-foreground mt-1 text-xs">
-                              {formatRelativeFromNowOr(trade.exitAt)}
+                              {formatRelativeFromNowOr(trade.exitAt ?? trade.entryAt)}
                             </p>
                           </div>
                           <div className="flex items-center gap-4">
@@ -197,47 +203,37 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Open positions</CardTitle>
-                <CardDescription>Live exposure right now.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {view.openPositions.length === 0 && (
-                  <p className="text-muted-foreground text-sm">No open positions.</p>
-                )}
-                {view.openPositions.map((trade) => (
-                  <Link
-                    key={trade.id}
-                    href={`/trades/${trade.id}`}
-                    className="hover:bg-muted/50 flex items-center justify-between gap-3 rounded-md border p-3 transition-colors"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{trade.symbol}</span>
-                        <TradeDirectionBadge direction={trade.direction} />
+            {view.openPositions.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Open positions</CardTitle>
+                  <CardDescription>Trades you haven&apos;t closed yet.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {view.openPositions.map((trade) => (
+                    <Link
+                      key={trade.id}
+                      href={`/trades/${trade.id}`}
+                      className="hover:bg-muted/50 flex items-center justify-between gap-3 rounded-md border p-3 transition-colors"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{trade.symbol}</span>
+                          <TradeDirectionBadge direction={trade.direction} />
+                        </div>
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          Opened {formatRelativeFromNowOr(trade.entryAt)}
+                          {trade.contracts !== null &&
+                            ` · ${trade.contracts} contract${trade.contracts === 1 ? "" : "s"}`}
+                        </p>
                       </div>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        Entry{" "}
-                        {formatCompactCurrency(
-                          trade.entryPrice !== null && trade.quantity !== null
-                            ? trade.entryPrice * trade.quantity
-                            : null,
-                        )}{" "}
-                        · {trade.quantity ?? "—"} units
-                      </p>
-                    </div>
-                    <ArrowUpRight className="text-muted-foreground size-4" />
-                  </Link>
-                ))}
-              </CardContent>
-            </Card>
+                      <ArrowUpRight className="text-muted-foreground size-4" />
+                    </Link>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
           </div>
-
-          <Separator />
-          <p className="text-muted-foreground text-xs">
-            AI weekly review (manual trigger only, confirmation required) lands in Step 11.
-          </p>
         </>
       )}
     </div>

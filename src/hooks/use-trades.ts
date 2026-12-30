@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { onTradesChanged } from "@/lib/trades/events";
 import { tradeRepo } from "@/lib/trades/repo";
 import type { Trade } from "@/types/trade";
 
@@ -40,6 +41,9 @@ export function useTrades(): UseTradesResult {
     setError(null);
     setAttempt((n) => n + 1);
   }, []);
+
+  // Keeps the current list on screen while the fresh one loads.
+  useEffect(() => onTradesChanged(retry), [retry]);
 
   return { trades, loading: trades === null && error === null, error, retry };
 }

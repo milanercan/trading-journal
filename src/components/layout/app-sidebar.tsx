@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Layers, LayoutDashboard, LineChart, Receipt, Settings, Sparkles, Wallet } from "lucide-react";
+import { LineChart } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -16,27 +16,8 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { NAV_ITEMS, SECONDARY_ITEMS, type NavItem } from "@/components/layout/nav-items";
 import { UserMenu } from "@/components/layout/user-menu";
-
-type NavItem = {
-  title: string;
-  href: string;
-  icon: React.ComponentType<{ className?: string }>;
-  matchPrefix?: boolean;
-};
-
-const NAV_ITEMS: NavItem[] = [
-  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { title: "Trades", href: "/trades", icon: Receipt, matchPrefix: true },
-  { title: "Calendar", href: "/calendar", icon: CalendarDays },
-  { title: "Setups", href: "/setups", icon: Layers },
-  { title: "Accounts", href: "/accounts", icon: Wallet },
-  { title: "AI Review", href: "/review", icon: Sparkles },
-];
-
-const SECONDARY_ITEMS: NavItem[] = [
-  { title: "Settings", href: "/settings", icon: Settings },
-];
 
 function isActive(pathname: string, item: NavItem) {
   if (item.matchPrefix) return pathname === item.href || pathname.startsWith(`${item.href}/`);

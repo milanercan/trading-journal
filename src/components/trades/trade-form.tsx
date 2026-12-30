@@ -8,12 +8,12 @@ import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { AccountField } from "@/components/accounts/account-field";
+import { FormField } from "@/components/form-field";
 import { SetupField } from "@/components/setups/setup-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -28,12 +28,16 @@ import { tradeFormSchema, type TradeFormInput, type TradeFormValues } from "@/li
 import type { Trade } from "@/types/trade";
 import {
   TRADE_BIASES,
-  TRADE_EMOTIONS,
   TRADE_RATINGS,
   TRADE_SESSIONS,
   EXECUTION_QUALITY_LABELS,
 } from "@/types/trade";
 import { ScreenshotUploader } from "@/components/trades/screenshot-uploader";
+import {
+  buildDefaultValues,
+  capitalize,
+  EMOTION_OPTIONS,
+} from "@/components/trades/trade-form-values";
 
 const ASSET_CLASS_OPTIONS = [
   { value: "futures", label: "Futures" },
@@ -53,11 +57,6 @@ const STATUS_OPTIONS = [
   { value: "open", label: "Open" },
   { value: "closed", label: "Closed" },
 ] as const;
-
-const EMOTION_OPTIONS = TRADE_EMOTIONS.map((value) => ({
-  value,
-  label: capitalize(value),
-}));
 
 const EXECUTION_OPTIONS = ([1, 2, 3, 4, 5] as const).map((score) => ({
   value: String(score),
@@ -83,82 +82,9 @@ const BIAS_OPTIONS = [
   ...TRADE_BIASES.map((value) => ({ value, label: capitalize(value) })),
 ];
 
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
 interface TradeFormProps {
   mode: "create" | "edit";
   initialTrade?: Trade;
-}
-
-function nowLocalDatetime(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function isoToLocalDatetime(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function numToInput(value: number | null): string {
-  return value === null || value === undefined ? "" : String(value);
-}
-
-function buildDefaultValues(initial?: Trade): TradeFormInput {
-  if (!initial) {
-    return {
-      symbol: "",
-      assetClass: "futures",
-      direction: "long",
-      status: "closed",
-      accountId: "",
-      setupId: "",
-      entryAt: nowLocalDatetime(),
-      exitAt: nowLocalDatetime(),
-      pnlOverride: "" as unknown as number,
-      contracts: "" as unknown as number,
-      rMultipleManual: "" as unknown as number,
-      isNoTrade: false,
-      rating: "" as unknown as undefined,
-      session: "" as unknown as undefined,
-      bias: "" as unknown as undefined,
-      newsEvent: "",
-      emotion: "calm",
-      executionQuality: 3 as unknown as number,
-      tags: [],
-      notes: "",
-      lessons: "",
-    };
-  }
-
-  return {
-    symbol: initial.symbol,
-    assetClass: initial.assetClass,
-    direction: initial.direction,
-    status: initial.status,
-    accountId: initial.accountId ?? "",
-    setupId: initial.setupId ?? "",
-    entryAt: isoToLocalDatetime(initial.entryAt),
-    exitAt: isoToLocalDatetime(initial.exitAt),
-    pnlOverride: numToInput(initial.pnlOverride) as unknown as number,
-    contracts: numToInput(initial.contracts) as unknown as number,
-    rMultipleManual: numToInput(initial.rMultipleManual) as unknown as number,
-    isNoTrade: initial.isNoTrade,
-    rating: (initial.rating ?? "") as unknown as undefined,
-    session: (initial.session ?? "") as unknown as undefined,
-    bias: (initial.bias ?? "") as unknown as undefined,
-    newsEvent: initial.newsEvent ?? "",
-    emotion: initial.emotion,
-    executionQuality: initial.executionQuality as unknown as number,
-    tags: initial.tags,
-    notes: initial.notes ?? "",
-    lessons: initial.lessons ?? "",
-  };
 }
 
 export function TradeForm({ mode, initialTrade }: TradeFormProps) {
@@ -222,7 +148,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
   );
 
   const symbolField = (
-    <Field label="Symbol" htmlFor="symbol" error={errors.symbol?.message}>
+    <FormField label="Symbol" htmlFor="symbol" error={errors.symbol?.message}>
       <Input
         id="symbol"
         placeholder="NQ"
@@ -230,17 +156,17 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
         autoCapitalize="characters"
         {...form.register("symbol")}
       />
-    </Field>
+    </FormField>
   );
 
   const entryAtField = (
-    <Field
+    <FormField
       label={isNoTrade ? "Date and time" : "Entered at"}
       htmlFor="entryAt"
       error={errors.entryAt?.message}
     >
       <Input id="entryAt" type="datetime-local" {...form.register("entryAt")} />
-    </Field>
+    </FormField>
   );
 
   const sessionField = (
@@ -248,7 +174,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
       control={form.control}
       name="session"
       render={({ field }) => (
-        <Field label="Session" htmlFor="session">
+        <FormField label="Session" htmlFor="session">
           <Select
             items={SESSION_OPTIONS}
             value={field.value ? String(field.value) : NONE}
@@ -269,24 +195,24 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
               ))}
             </SelectContent>
           </Select>
-        </Field>
+        </FormField>
       )}
     />
   );
 
   const newsField = (
-    <Field label="News event" htmlFor="newsEvent" error={errors.newsEvent?.message}>
+    <FormField label="News event" htmlFor="newsEvent" error={errors.newsEvent?.message}>
       <Input
         id="newsEvent"
         placeholder="FOMC, CPI, none…"
         autoComplete="off"
         {...form.register("newsEvent")}
       />
-    </Field>
+    </FormField>
   );
 
   const notesField = (
-    <Field
+    <FormField
       label="Notes"
       htmlFor="notes"
       error={errors.notes?.message}
@@ -303,11 +229,11 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
         }
         {...form.register("notes")}
       />
-    </Field>
+    </FormField>
   );
 
   const lessonsField = (
-    <Field
+    <FormField
       label="Lessons"
       htmlFor="lessons"
       error={errors.lessons?.message}
@@ -320,7 +246,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
         placeholder="Psychology, mistakes, corrections for next time…"
         {...form.register("lessons")}
       />
-    </Field>
+    </FormField>
   );
 
   const noTradeToggle = (
@@ -398,7 +324,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                 control={form.control}
                 name="assetClass"
                 render={({ field }) => (
-                  <Field
+                  <FormField
                     label="Asset class"
                     htmlFor="assetClass"
                     error={errors.assetClass?.message}
@@ -419,7 +345,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </Field>
+                  </FormField>
                 )}
               />
 
@@ -427,7 +353,11 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                 control={form.control}
                 name="direction"
                 render={({ field }) => (
-                  <Field label="Direction" htmlFor="direction" error={errors.direction?.message}>
+                  <FormField
+                    label="Direction"
+                    htmlFor="direction"
+                    error={errors.direction?.message}
+                  >
                     <Select
                       items={DIRECTION_OPTIONS}
                       value={field.value}
@@ -444,7 +374,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </Field>
+                  </FormField>
                 )}
               />
 
@@ -452,7 +382,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                 control={form.control}
                 name="status"
                 render={({ field }) => (
-                  <Field label="Status" htmlFor="status" error={errors.status?.message}>
+                  <FormField label="Status" htmlFor="status" error={errors.status?.message}>
                     <Select
                       items={STATUS_OPTIONS}
                       value={field.value}
@@ -469,7 +399,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </Field>
+                  </FormField>
                 )}
               />
             </CardContent>
@@ -483,7 +413,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
-              <Field
+              <FormField
                 label="Result (P&L $)"
                 htmlFor="pnlOverride"
                 error={errors.pnlOverride?.message}
@@ -492,13 +422,12 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                   id="pnlOverride"
                   type="number"
                   step="any"
-                  inputMode="decimal"
                   placeholder="-417.80"
                   {...form.register("pnlOverride")}
                 />
-              </Field>
+              </FormField>
 
-              <Field label="Contracts" htmlFor="contracts" error={errors.contracts?.message}>
+              <FormField label="Contracts" htmlFor="contracts" error={errors.contracts?.message}>
                 <Input
                   id="contracts"
                   type="number"
@@ -507,9 +436,9 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                   placeholder="2"
                   {...form.register("contracts")}
                 />
-              </Field>
+              </FormField>
 
-              <Field
+              <FormField
                 label="Manual R"
                 htmlFor="rMultipleManual"
                 error={errors.rMultipleManual?.message}
@@ -519,18 +448,17 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                   id="rMultipleManual"
                   type="number"
                   step="any"
-                  inputMode="decimal"
                   placeholder="1.5"
                   {...form.register("rMultipleManual")}
                 />
-              </Field>
+              </FormField>
 
               {entryAtField}
 
               {isClosed && (
-                <Field label="Exited at" htmlFor="exitAt" error={errors.exitAt?.message}>
+                <FormField label="Exited at" htmlFor="exitAt" error={errors.exitAt?.message}>
                   <Input id="exitAt" type="datetime-local" {...form.register("exitAt")} />
-                </Field>
+                </FormField>
               )}
             </CardContent>
           </Card>
@@ -547,7 +475,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                 control={form.control}
                 name="rating"
                 render={({ field }) => (
-                  <Field label="Rating" htmlFor="rating">
+                  <FormField label="Rating" htmlFor="rating">
                     <Select
                       items={RATING_OPTIONS}
                       value={field.value ? String(field.value) : NONE}
@@ -570,7 +498,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </Field>
+                  </FormField>
                 )}
               />
               {sessionField}
@@ -578,7 +506,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                 control={form.control}
                 name="bias"
                 render={({ field }) => (
-                  <Field label="Bias" htmlFor="bias">
+                  <FormField label="Bias" htmlFor="bias">
                     <Select
                       items={BIAS_OPTIONS}
                       value={field.value ? String(field.value) : NONE}
@@ -601,7 +529,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </Field>
+                  </FormField>
                 )}
               />
               {newsField}
@@ -620,7 +548,11 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                 control={form.control}
                 name="emotion"
                 render={({ field }) => (
-                  <Field label="Dominant emotion" htmlFor="emotion" error={errors.emotion?.message}>
+                  <FormField
+                    label="Dominant emotion"
+                    htmlFor="emotion"
+                    error={errors.emotion?.message}
+                  >
                     <Select
                       items={EMOTION_OPTIONS}
                       value={field.value}
@@ -637,7 +569,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </Field>
+                  </FormField>
                 )}
               />
 
@@ -645,7 +577,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                 control={form.control}
                 name="executionQuality"
                 render={({ field }) => (
-                  <Field
+                  <FormField
                     label="Execution quality"
                     htmlFor="executionQuality"
                     error={errors.executionQuality?.message}
@@ -666,7 +598,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </Field>
+                  </FormField>
                 )}
               />
 
@@ -674,7 +606,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                 control={form.control}
                 name="tags"
                 render={({ field, fieldState }) => (
-                  <Field
+                  <FormField
                     label="Tags"
                     htmlFor="tags"
                     error={fieldState.error?.message}
@@ -682,7 +614,7 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
                     className="sm:col-span-2"
                   >
                     <TagsInput id="tags" value={field.value ?? []} onChange={field.onChange} />
-                  </Field>
+                  </FormField>
                 )}
               />
 
@@ -726,34 +658,6 @@ export function TradeForm({ mode, initialTrade }: TradeFormProps) {
         </Button>
       </div>
     </form>
-  );
-}
-
-function Field({
-  label,
-  htmlFor,
-  error,
-  hint,
-  className,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  error?: string;
-  hint?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
-      {error ? (
-        <p className="text-destructive text-xs">{error}</p>
-      ) : hint ? (
-        <p className="text-muted-foreground text-xs">{hint}</p>
-      ) : null}
-    </div>
   );
 }
 
