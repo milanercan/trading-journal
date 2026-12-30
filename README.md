@@ -58,6 +58,7 @@ Siehe [`.env.local.example`](.env.local.example). Du brauchst ein kostenloses [S
 | -------------------------------- | --------------------------------------- |
 | `NEXT_PUBLIC_SUPABASE_URL`       | Supabase-Projekt-URL                    |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | Supabase Anon-/Public-Key (RLS-gesichert) |
+| `ANTHROPIC_API_KEY`              | Optional: Anthropic-Key für KI-Auswertungen (nur serverseitig) |
 
 ## 🗺 Roadmap
 
@@ -65,7 +66,7 @@ Siehe [`.env.local.example`](.env.local.example). Du brauchst ein kostenloses [S
 - [x] Futures-Workflow mit direkter P&L-Eingabe
 - [x] Unterstützung mehrerer Accounts & Setup-Bibliothek
 - [x] Kalenderansicht mit P&L pro Tag
-- [ ] KI-gestützte Muster- & Fehlererkennung (manuell, kostenkontrolliert)
+- [x] KI-gestützte Muster- & Fehlererkennung (manuell, kostenkontrolliert)
 
 ## 📄 Lizenz
 

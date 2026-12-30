@@ -1,27 +1,14 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
+import { ReviewPanel } from "@/components/review/review-panel";
 
 export default function ReviewPage() {
   return (
-    <div className="flex flex-1 flex-col gap-8 p-6 lg:p-8">
+    <div className="flex flex-1 flex-col gap-6 p-6 lg:p-8">
       <PageHeader
         title="AI Review"
-        description="Weekly trader reviews — strengths, weaknesses, recurring mistakes, emotional patterns, action steps."
+        description="Claude looks for patterns across your trades: what works, what costs you money, what to do next."
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Coming in Step 11</CardTitle>
-          <CardDescription>
-            Pick a week, click &ldquo;Generate Weekly AI Review&rdquo;, confirm the credit
-            usage. The result is saved to the database — every subsequent visit shows the
-            cached review until you explicitly click &ldquo;Regenerate&rdquo;.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-muted-foreground text-sm">
-          No AI calls happen on page load. Ever.
-        </CardContent>
-      </Card>
+      <ReviewPanel />
     </div>
   );
 }
