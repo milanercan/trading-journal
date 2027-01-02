@@ -1,0 +1,10 @@
+# Start with: docker compose up --build
+#
+# Compose only reads a file called .env on its own. Loading the app this way
+# lets it use the .env.local that `pnpm dev` already uses, so every value is
+# kept in one place.
+name: trading-journal
+
+include:
+  - path: compose.app.yaml
+    env_file: .env.local

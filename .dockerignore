@@ -1,0 +1,27 @@
+# Allowlist: nothing reaches the Docker build unless it is listed here.
+# That keeps out .env files, .git, node_modules, .next, editor settings, ZIP
+# files, Notion exports and the 2.0 folder, and also any private file that is
+# added to the project later.
+*
+
+# Needed to install and build
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!next.config.ts
+!postcss.config.mjs
+!tsconfig.json
+!public
+!src
+
+# Never include these, not even inside the folders above
+**/.env*
+**/node_modules
+**/*.log
+**/*.tmp
+**/*.zip
+**/*.csv
+**/*.pem
+**/*.tsbuildinfo
+**/.DS_Store
+**/Thumbs.db

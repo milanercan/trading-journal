@@ -1,0 +1,25 @@
+# Included by compose.yaml, which supplies the values from .env.local.
+services:
+  web:
+    build:
+      context: .
+      # Public values, written into the browser code during the build.
+      # After changing them, the image has to be built again.
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?please set it in .env.local}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?please set it in .env.local}
+    environment:
+      # Secret: only handed to the running container, never to the build.
+      # Optional, without it everything except the AI review works.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      # Only reachable from this computer, not from the local network.
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+    healthcheck:
+      # /sign-in goes through the proxy and renders a page, without a login.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/sign-in"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
