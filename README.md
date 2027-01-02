@@ -1,53 +1,60 @@
 # Trading Journal
 
-> 🚧 **Laufendes Portfolio-Projekt.** Die unten beschriebenen Funktionen sind umgesetzt, die App wird weiterentwickelt.
+Ein Tagebuch für Trader: Man hält fest, was man gehandelt hat, wie es ausgegangen ist und was man dabei gedacht und gefühlt hat. Die App wertet das aus und zeigt, was gut läuft und welche Fehler sich wiederholen.
 
-Eine Web-App für Futures-Trader, um Trades zu protokollieren, die eigene Performance auszuwerten und die psychologische Seite des Tradings zu reflektieren. Als Full-Stack-App gebaut, mit Fokus auf ein ruhiges, dunkles UI und möglichst wenig Tipparbeit.
+## Warum ich das gebaut habe
 
-## ✨ Funktionen
+Ich handle selbst Futures (Börsenkontrakte, zum Beispiel auf den Nasdaq oder auf Gold) und habe mein Journal früher in Notion geführt. Aufschreiben ging dort gut. Schwieriger war die Frage, was ich aus den ganzen Einträgen eigentlich lerne. Deshalb habe ich eine eigene App dafür gebaut.
 
-- **Trades protokollieren** — P&L direkt in Dollar eingeben, dazu Setup, Account, Session, Emotion, Notizen und Lessons. Auch bewusst ausgelassene Trades („No Trade“) lassen sich festhalten.
-- **Schnelleingabe** — kurzes Formular mit dem Nötigsten, das sich seitlich über der aktuellen Seite öffnet
-- **Dashboard** — Gesamt-P&L, Trefferquote, durchschnittliches R, Erwartungswert und Equity-Kurve, dazu P&L nach Setup, Session oder Emotion. Nach Account filterbar.
-- **KI-Review** — Claude sucht in mindestens 5 Trades nach Stärken, wiederkehrenden Fehlern und konkreten nächsten Schritten
-- **Kalender** — Monatsansicht mit P&L pro Tag
-- **Setups & Accounts** — eigene Setup-Bibliothek und mehrere Accounts (Eval, XFA, Live) mit Status
-- **Suche** — mit `Strg`/`⌘` + `K` Trades, Notizen, Setups und Seiten finden
-- **Filter in der URL** — gefilterte Trade-Listen lassen sich als Lesezeichen speichern
-- **Screenshots** — Chart-Bilder zu jedem Trade hochladen
-- **Login** — per E-Mail, alle Nutzer:innen sehen nur die eigenen Daten
+Sie ist ein Portfolio-Projekt, an dem ich weiterarbeite. Alles, was hier beschrieben ist, funktioniert bereits.
 
-## 🛠 Tech-Stack
+## Was die App kann
 
-| Ebene      | Technologie                                                     |
-| ---------- | --------------------------------------------------------------- |
-| Framework  | [Next.js 16](https://nextjs.org) (App Router) · React 19        |
-| Sprache    | TypeScript                                                      |
-| Styling    | Tailwind CSS v4 · [shadcn/ui](https://ui.shadcn.com) · Base UI  |
-| Backend    | [Supabase](https://supabase.com) — Postgres, Auth, Storage, RLS |
-| KI         | Claude API (Anthropic SDK)                                      |
-| Formulare  | react-hook-form · Zod                                           |
-| Charts     | Recharts                                                        |
-| Tooling    | ESLint · Prettier · pnpm                                        |
+**Trades eintragen.** Für den Alltag gibt es ein kurzes Formular mit dem Nötigsten. Wer mehr festhalten will, ergänzt Notizen, Emotionen und Screenshots vom Chart. Auch Tage, an denen man bewusst nicht gehandelt hat, lassen sich eintragen.
 
-## 🏗 Architektur-Highlights
+**Ergebnisse verstehen.** Das Dashboard zeigt Gewinn und Verlust, die Trefferquote und die Entwicklung über die Zeit. Man sieht auch, mit welcher Strategie, zu welcher Handelszeit und in welcher Stimmung man Geld verdient oder verliert. Ein Kalender zeigt das Ergebnis jedes einzelnen Tages.
 
-- **KI mit Kostenkontrolle** — ein Review startet nur per Klick und nach Bestätigung, umfasst höchstens 100 Trades und löst genau eine Anfrage aus. Ergebnisse werden gespeichert, der API-Key bleibt auf dem Server.
-- **Strukturierte KI-Antworten** — Kennzahlen berechnet der eigene Code, nicht das Modell. Die Antwort wird per Zod-Schema geprüft und jede Erkenntnis mit den zugehörigen Trades verknüpft.
-- **Row Level Security** — die Datenbank selbst trennt die Daten der Nutzer:innen, nicht nur der App-Code.
-- **Repository-Pattern** — die UI greift über ein Interface auf Trades zu (`src/lib/trades/repo.ts`) und kennt Supabase nicht direkt.
-- **Getrennte Supabase-Clients** für Server und Browser (`src/lib/supabase/`), passend zum App Router.
+**Muster erkennen mit KI.** Auf Knopfdruck liest Claude, das KI-Modell von Anthropic, die letzten Trades samt Notizen. Zurück kommen Stärken, wiederkehrende Fehler und konkrete Vorschläge für die nächsten Handelstage. Zu jedem Punkt sind die passenden Trades verlinkt, damit man ihn nachprüfen kann.
 
-## 🚀 Lokal starten
+**Dinge wiederfinden.** Mit `Strg` + `K` durchsucht man Trades, Notizen und Seiten. Die Trade-Liste lässt sich unter anderem nach Strategie, Konto und Ergebnis filtern.
 
-Voraussetzung ist ein eigenes [Supabase](https://supabase.com)-Projekt. Die Datenbank wird mit den SQL-Dateien in [`supabase/`](supabase) eingerichtet: zuerst `schema.sql`, danach `0002` bis `0006` der Reihe nach.
+## Womit es gebaut ist
+
+| Bereich              | Technologie                       |
+| -------------------- | --------------------------------- |
+| Oberfläche           | Next.js 16, React 19, TypeScript  |
+| Gestaltung           | Tailwind CSS, shadcn/ui           |
+| Datenbank und Login  | Supabase (PostgreSQL)             |
+| KI-Auswertung        | Claude API von Anthropic          |
+| Formulare, Diagramme | React Hook Form und Zod, Recharts |
+
+## Entscheidungen, die mir wichtig waren
+
+**Die KI soll keine überraschenden Kosten verursachen.** Jede Auswertung kostet Geld. Deshalb startet sie nie von selbst, sondern erst nach Klick und Bestätigung. Pro Auswertung geht genau eine Anfrage mit höchstens 100 Trades raus, und das Ergebnis wird gespeichert.
+
+**Die KI soll nicht rechnen.** Sprachmodelle verrechnen sich leicht. Trefferquote, Gewinn und andere Kennzahlen berechnet darum mein eigener Code, und die KI bekommt die fertigen Zahlen. Ihre Antwort muss außerdem ein festes Format einhalten, sonst wird sie nicht angezeigt.
+
+**Jeder sieht nur die eigenen Daten.** Diese Regel steckt direkt in der Datenbank (Row Level Security). Selbst bei einem Fehler in der Oberfläche gibt die Datenbank keine fremden Trades heraus.
+
+**Eintragen muss schnell gehen.** Ein Journal hilft nur, wenn man es wirklich führt. Deshalb gibt man das Ergebnis direkt in Dollar ein, statt es aus Kursen und Stückzahlen berechnen zu lassen.
+
+## Wo man im Code anfangen kann
+
+- [`src/lib/ai/`](src/lib/ai): die KI-Auswertung, von der Auswahl der Trades bis zur geprüften Antwort
+- [`src/lib/trades/`](src/lib/trades): Kennzahlen, Filter, Kalender und der Zugriff auf die Trades
+- [`src/app/`](src/app): die einzelnen Seiten
+- [`supabase/`](supabase): Aufbau der Datenbank und die Zugriffsregeln
+
+## Lokal starten
+
+Man braucht ein eigenes [Supabase](https://supabase.com)-Projekt. Dort führt man zuerst `schema.sql` aus dem Ordner `supabase/` aus, danach die Dateien `0002` bis `0006` der Reihe nach. Dann:
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-Danach läuft die App unter [http://localhost:3000](http://localhost:3000).
+Die App läuft anschließend unter [http://localhost:3000](http://localhost:3000).
 
 ## Mit Docker starten
 
@@ -57,7 +64,7 @@ Docker packt die fertige App mit allem, was sie zum Laufen braucht, in ein Image
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) ist installiert und gestartet (Docker Compose 2.20 oder neuer ist enthalten)
 - Port 3000 ist frei
-- ein Supabase-Projekt, eingerichtet wie unter [Lokal starten](#-lokal-starten) beschrieben
+- ein Supabase-Projekt, eingerichtet wie unter [Lokal starten](#lokal-starten) beschrieben
 
 ### Umgebungsvariablen einrichten
 
@@ -163,6 +170,6 @@ docker inspect trading-journal-web-1 --format '{{json .State.Health}}'
 | Anmeldung meldet „Can't reach the server“                  | Supabase ist nicht erreichbar. Kostenlose Projekte pausieren nach längerer Inaktivität und lassen sich im Dashboard reaktivieren.          |
 | KI-Auswertung meldet einen fehlenden API-Key               | `ANTHROPIC_API_KEY` in `.env.local` eintragen und `docker compose up -d` ausführen.                                                        |
 
-## 📄 Lizenz
+## Lizenz
 
 Privates Portfolio-Projekt. Alle Rechte vorbehalten.
